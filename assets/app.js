@@ -144,6 +144,8 @@ function addCapture(name, dataUrl, width, height) {
     tags: currentTags(), status: "queued", detections: [], annotatedUrl: null,
   });
   renderCaptures();
+  const runBtn = document.getElementById("run-all");
+  if (runBtn) runBtn.disabled = state.captures.length === 0;
 }
 
 function readImageFile(file) {
@@ -502,6 +504,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
   dropzone.addEventListener("drop", (e) => handleFiles(e.dataTransfer.files));
 
+  initSources();
   $("run-all").addEventListener("click", runAll);
   $("load-sample").addEventListener("click", loadSample);
   $("filter-review").addEventListener("change", renderInventory);
@@ -526,3 +529,251 @@ document.addEventListener("DOMContentLoaded", async () => {
     renderInventory();
   });
 });
+
+/* ---------------- sources: file / webcam / stream ---------------- */
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const el = document.createElement("script");
+    el.src = src; el.onload = resolve; el.onerror = reject;
+    document.head.appendChild(el);
+  });
+}
+
+function frameToCapture(video, name) {
+  const canvas = document.createElement("canvas");
+  canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+  canvas.getContext("2d").drawImage(video, 0, 0);
+  addCapture(name, canvas.toDataURL("image/jpeg", 0.92), canvas.width, canvas.height);
+}
+
+let webcamStream = null;
+async function startWebcam() {
+  try {
+    webcamStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 1920 } }, audio: false,
+    });
+    $("webcam-video").srcObject = webcamStream;
+    $("webcam-capture").disabled = false;
+    $("webcam-stop").disabled = false;
+    $("webcam-start").disabled = true;
+    setStatus("webcam-status", "Camera live.", "ok");
+  } catch (err) {
+    setStatus("webcam-status", "Camera blocked: " + err.message, "error");
+  }
+}
+function stopWebcam() {
+  if (webcamStream) webcamStream.getTracks().forEach((t) => t.stop());
+  webcamStream = null;
+  $("webcam-video").srcObject = null;
+  $("webcam-capture").disabled = true;
+  $("webcam-stop").disabled = true;
+  $("webcam-start").disabled = false;
+  setStatus("webcam-status", "Camera stopped.");
+}
+
+/* Phone source: QR opens this tool on the phone; photos travel phone -> desktop
+   over a WebRTC data channel (PeerJS cloud signalling). No server of ours. */
+let phonePeer = null;
+async function startPhoneReceiver() {
+  const status = (m, k) => setStatus("phone-status", m, k);
+  try {
+    if (!window.Peer) await loadScript("https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js");
+    if (!window.QRCode) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js");
+  } catch (_) {
+    status("Could not load the phone-link libraries. Check your connection and tap New code.", "error");
+    return;
+  }
+  if (phonePeer) phonePeer.destroy();
+  phonePeer = new Peer();
+  phonePeer.on("open", (id) => {
+    const url = location.origin + location.pathname + "?phone=" + encodeURIComponent(id);
+    $("phone-qr").innerHTML = "";
+    new QRCode($("phone-qr"), { text: url, width: 210, height: 210, colorDark: "#14161f" });
+    status("Waiting for phone. Scan the code to connect.");
+  });
+  phonePeer.on("connection", (conn) => {
+    status("Phone connected. Take photos on the phone; they will appear here.", "ok");
+    conn.on("data", (msg) => {
+      if (msg && msg.dataUrl) {
+        addCapture(msg.name || "phone-capture.jpg", msg.dataUrl, msg.width || 0, msg.height || 0);
+        status(`Received ${msg.name || "photo"} from phone. ${state.captures.length} capture(s) queued.`, "ok");
+      }
+    });
+    conn.on("close", () => status("Phone disconnected. Scan again to reconnect."));
+  });
+  phonePeer.on("error", (err) => status("Phone link error: " + err.type + ". Tap New code to retry.", "error"));
+}
+
+/* Phone side: opened via QR (?phone=<peer id>). Capture and send to desktop. */
+async function initPhoneSender(peerId) {
+  document.querySelector(".shell").innerHTML = `
+    <div style="max-width:560px;margin:0 auto;padding:28px 20px;font-family:Inter,system-ui,sans-serif">
+      <h1 style="font-size:22px;margin:0 0 6px">Phone camera</h1>
+      <p style="color:#6b7280;margin:0 0 18px">Photograph rack fronts, backs, HVAC and power. Each photo is sent to the desktop tool and queued for inventory.</p>
+      <video id="phone-video" autoplay playsinline muted style="width:100%;border-radius:14px;background:#14161f"></video>
+      <div style="display:flex;gap:10px;margin-top:14px;flex-wrap:wrap">
+        <button id="phone-snap" class="btn btn-primary" type="button">Take photo &amp; send</button>
+        <label class="btn" style="cursor:pointer">Choose from gallery
+          <input id="phone-file" type="file" accept="image/*" capture="environment" hidden>
+        </label>
+      </div>
+      <p id="phone-send-status" class="status" role="status" style="margin-top:14px">Connecting to desktop...</p>
+    </div>`;
+  const status = (m, k) => setStatus("phone-send-status", m, k);
+  let conn = null;
+  try {
+    if (!window.Peer) await loadScript("https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js");
+    const peer = new Peer();
+    peer.on("open", () => {
+      conn = peer.connect(peerId, { reliable: true });
+      conn.on("open", () => status("Connected to desktop. Ready to send.", "ok"));
+      conn.on("error", (e) => status("Connection error: " + e.type, "error"));
+    });
+    peer.on("error", (e) => status("Connection error: " + e.type + ". Re-scan the QR code.", "error"));
+  } catch (_) {
+    status("Could not load the connection library.", "error");
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: "environment", width: { ideal: 1920 } }, audio: false,
+    });
+    $("phone-video").srcObject = stream;
+  } catch (_) {
+    status("Camera blocked. Use Choose from gallery instead.", "error");
+  }
+  let seq = 0;
+  const send = (dataUrl, width, height) => {
+    if (!conn || !conn.open) { status("Not connected yet. Wait a moment, then retry.", "error"); return; }
+    seq += 1;
+    conn.send({ name: `phone-${String(seq).padStart(3, "0")}.jpg`, dataUrl, width, height });
+    status(`Sent photo ${seq} to desktop.`, "ok");
+  };
+  $("phone-snap").addEventListener("click", () => {
+    const v = $("phone-video");
+    if (!v.videoWidth) { status("Camera not ready yet.", "error"); return; }
+    const canvas = document.createElement("canvas");
+    canvas.width = v.videoWidth; canvas.height = v.videoHeight;
+    canvas.getContext("2d").drawImage(v, 0, 0);
+    send(canvas.toDataURL("image/jpeg", 0.92), canvas.width, canvas.height);
+  });
+  $("phone-file").addEventListener("change", async (e) => {
+    for (const file of e.target.files) {
+      const img = await readImageFile(file);
+      send(img.dataUrl, img.width, img.height);
+    }
+  });
+}
+
+/* Network / CCTV stream: HLS, MJPEG, or snapshot URL. */
+let networkHls = null;
+async function connectNetwork() {
+  const url = $("network-url").value.trim();
+  if (!url) { setStatus("network-status", "Enter a stream URL first.", "error"); return; }
+  const video = $("network-video"), img = $("network-img");
+  video.classList.add("hidden"); img.classList.add("hidden");
+  $("network-capture").disabled = true;
+  if (/\.m3u8($|\?)/i.test(url)) {
+    video.classList.remove("hidden");
+    video.crossOrigin = "anonymous";
+    if (video.canPlayType("application/vnd.apple.mpegurl")) {
+      video.src = url;
+    } else {
+      try {
+        if (!window.Hls) await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js");
+        if (networkHls) networkHls.destroy();
+        networkHls = new Hls();
+        networkHls.loadSource(url);
+        networkHls.attachMedia(video);
+        networkHls.on(Hls.Events.ERROR, (_, data) => {
+          if (data.fatal) setStatus("network-status", "Stream error: " + data.details, "error");
+        });
+      } catch (_) {
+        setStatus("network-status", "Could not load the HLS player.", "error");
+        return;
+      }
+    }
+    video.onloadeddata = () => {
+      $("network-capture").disabled = false;
+      setStatus("network-status", "Stream live. Capture frames as needed.", "ok");
+    };
+    video.onerror = () => setStatus("network-status", "Could not play that stream URL.", "error");
+  } else {
+    img.crossOrigin = "anonymous";
+    img.onload = () => {
+      $("network-capture").disabled = false;
+      setStatus("network-status", "Camera feed live. Capture frames as needed.", "ok");
+    };
+    img.onerror = () => setStatus("network-status", "Could not load that URL. Check it is an MJPEG or snapshot feed.", "error");
+    img.src = url;
+    img.classList.remove("hidden");
+  }
+}
+function captureNetwork() {
+  const video = $("network-video"), img = $("network-img");
+  try {
+    if (!video.classList.contains("hidden") && video.videoWidth) {
+      frameToCapture(video, "cctv-frame.jpg");
+    } else if (!img.classList.contains("hidden") && img.naturalWidth) {
+      const canvas = document.createElement("canvas");
+      canvas.width = img.naturalWidth; canvas.height = img.naturalHeight;
+      canvas.getContext("2d").drawImage(img, 0, 0);
+      addCapture("cctv-frame.jpg", canvas.toDataURL("image/jpeg", 0.92), canvas.width, canvas.height);
+    } else {
+      setStatus("network-status", "Stream not ready yet.", "error");
+      return;
+    }
+    setStatus("network-status", `Frame captured. ${state.captures.length} capture(s) queued.`, "ok");
+  } catch (_) {
+    setStatus("network-status", "Frame capture blocked by cross-origin rules on that camera. Use a snapshot URL with CORS enabled, or the File source.", "error");
+  }
+}
+
+async function addImageUrl() {
+  const url = $("image-url").value.trim();
+  if (!url) { setStatus("image-url-status", "Enter an image URL first.", "error"); return; }
+  setStatus("image-url-status", "Loading image...");
+  try {
+    const resp = await fetch(url);
+    if (!resp.ok) throw new Error("HTTP " + resp.status);
+    const blob = await resp.blob();
+    const img = await readImageFile(new File([blob], "url-image.jpg", { type: blob.type }));
+    addCapture(url.split("/").pop().split("?")[0] || "url-image.jpg", img.dataUrl, img.width, img.height);
+    setStatus("image-url-status", `Image added. ${state.captures.length} capture(s) queued.`, "ok");
+  } catch (err) {
+    setStatus("image-url-status", "Could not load that image (" + err.message + "). The host may block cross-origin access.", "error");
+  }
+}
+
+function initSources() {
+  const phoneId = new URLSearchParams(location.search).get("phone");
+  if (phoneId) { initPhoneSender(phoneId); return; }
+
+  document.querySelectorAll(".source-item").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      document.querySelectorAll(".source-item").forEach((b) => b.classList.toggle("active", b === btn));
+      ["file", "webcam", "stream"].forEach((name) =>
+        $("panel-" + name).classList.toggle("hidden", name !== btn.dataset.source));
+      if (btn.dataset.source === "stream" && !phonePeer) startPhoneReceiver();
+    });
+  });
+  document.querySelectorAll(".stream-tab").forEach((tab) => {
+    tab.addEventListener("click", () => {
+      document.querySelectorAll(".stream-tab").forEach((t) => t.classList.toggle("active", t === tab));
+      ["phone", "network", "url"].forEach((name) =>
+        $("stream-" + name).classList.toggle("hidden", name !== tab.dataset.stream));
+    });
+  });
+
+  $("webcam-start").addEventListener("click", startWebcam);
+  $("webcam-stop").addEventListener("click", stopWebcam);
+  $("webcam-capture").addEventListener("click", () => {
+    const v = $("webcam-video");
+    if (!v.videoWidth) { setStatus("webcam-status", "Camera not ready yet.", "error"); return; }
+    frameToCapture(v, "webcam-capture.jpg");
+    setStatus("webcam-status", `Photo captured. ${state.captures.length} capture(s) queued.`, "ok");
+  });
+  $("phone-new-code").addEventListener("click", startPhoneReceiver);
+  $("network-connect").addEventListener("click", connectNetwork);
+  $("network-capture").addEventListener("click", captureNetwork);
+  $("image-url-add").addEventListener("click", addImageUrl);
+}
