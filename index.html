@@ -129,11 +129,89 @@
             <input type="number" id="frame-interval" min="0.5" step="0.5" value="2">
           </label>
         </div>
-        <div id="dropzone" class="dropzone" tabindex="0">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
-          <p><strong>Drop photos or video here</strong> or click to choose files</p>
-          <p class="hint">JPG, PNG, WebP, MP4, MOV, WebM. Works from a phone camera too.</p>
-          <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+        <div class="source-layout">
+          <div class="source-menu">
+            <div class="source-label">Source</div>
+            <button class="source-item active" data-source="file" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0 4 4m-4-4L8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              File <span class="chev">&rsaquo;</span>
+            </button>
+            <button class="source-item" data-source="webcam" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="2"/><path d="M12 5a7 7 0 1 0 7 7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="18.5" cy="5.5" r="1.4" fill="currentColor"/></svg>
+              Webcam <span class="chev">&rsaquo;</span>
+            </button>
+            <button class="source-item" data-source="stream" type="button">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M6 18a9 9 0 0 1 0-12M18 6a9 9 0 0 1 0 12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              Stream <span class="chev">&rsaquo;</span>
+            </button>
+            <p class="source-note">File, webcam, phone camera, CCTV/network stream, or image URL. Every source feeds the same inventory.</p>
+          </div>
+
+          <div class="source-stage">
+            <div class="source-panel" id="panel-file">
+              <div id="dropzone" class="dropzone" tabindex="0">
+                <div class="dz-icon">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0 4 4m-4-4L8 8" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>
+                </div>
+                <p class="dz-title">Drag or Drop a File</p>
+                <p class="hint">PNG &middot; JPG &middot; WEBP &middot; MP4 &middot; MOV</p>
+                <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+              </div>
+            </div>
+
+            <div class="source-panel hidden" id="panel-webcam">
+              <video id="webcam-video" class="stage-video" autoplay playsinline muted></video>
+              <p class="hint" id="webcam-hint">Start the camera, frame the rack front or back, then capture. Capture as many racks as you need.</p>
+              <div class="row">
+                <button id="webcam-start" class="btn btn-primary" type="button">Start camera</button>
+                <button id="webcam-capture" class="btn" type="button" disabled>Capture photo</button>
+                <button id="webcam-stop" class="btn btn-ghost" type="button" disabled>Stop</button>
+                <span id="webcam-status" class="status" role="status"></span>
+              </div>
+            </div>
+
+            <div class="source-panel hidden" id="panel-stream">
+              <div class="stream-tabs">
+                <button class="stream-tab active" data-stream="phone" type="button">Phone</button>
+                <button class="stream-tab" data-stream="network" type="button">Network / CCTV</button>
+                <button class="stream-tab" data-stream="url" type="button">Image URL</button>
+              </div>
+
+              <div class="stream-pane" id="stream-phone">
+                <div class="qr-box">
+                  <div id="phone-qr"></div>
+                  <p class="qr-title">Scan with your phone's camera</p>
+                  <p class="hint">Opens this tool on your phone. Photos you take there are sent straight to this screen and queued as captures. Keep both pages open.</p>
+                  <p class="hint" id="phone-status">Preparing secure link...</p>
+                  <button id="phone-new-code" class="btn btn-small" type="button">New code</button>
+                </div>
+              </div>
+
+              <div class="stream-pane hidden" id="stream-network">
+                <label>Stream URL (HLS .m3u8, MJPEG, or camera snapshot)
+                  <input type="text" id="network-url" placeholder="https://camera.example.com/stream.m3u8">
+                </label>
+                <video id="network-video" class="stage-video hidden" autoplay playsinline muted controls></video>
+                <img id="network-img" class="stage-video hidden" alt="Network camera preview">
+                <p class="hint">Browsers cannot play RTSP directly. Use the camera or NVR's HLS, MJPEG, or snapshot URL. The stream must allow cross-origin access for frame capture.</p>
+                <div class="row">
+                  <button id="network-connect" class="btn btn-primary" type="button">Connect stream</button>
+                  <button id="network-capture" class="btn" type="button" disabled>Capture frame</button>
+                  <span id="network-status" class="status" role="status"></span>
+                </div>
+              </div>
+
+              <div class="stream-pane hidden" id="stream-url">
+                <label>Image URL
+                  <input type="text" id="image-url" placeholder="https://example.com/rack-front.jpg">
+                </label>
+                <div class="row">
+                  <button id="image-url-add" class="btn btn-primary" type="button">Add image</button>
+                  <span id="image-url-status" class="status" role="status"></span>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
         <div id="capture-list" class="capture-list"></div>
         <div class="row">
