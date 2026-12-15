@@ -341,7 +341,9 @@ async function runAll() {
     renderCaptures();
     try {
       const outputs = await runWorkflow(capture);
-      const detections = dedupe(outputs.inventory_items || []);
+      const items = outputs.inventory_items || [];
+      const rawDetections = Array.isArray(items) ? items : (items.predictions || []);
+      const detections = dedupe(rawDetections);
       capture.detections = detections;
       const out = outputs.output_image;
       const outValue = typeof out === "string" ? out : out?.value;

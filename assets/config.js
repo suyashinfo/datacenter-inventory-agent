@@ -5,7 +5,7 @@
 window.DCIA_CONFIG = {
   apiBase: "https://serverless.roboflow.com",
   workspace: "suyash-info-s-workspace-92fsr",
-  workflowId: "data-center-rack-inventory-1797300371364",
+  workflowId: "data-center-inventory-pro",
   reviewThreshold: 0.5,
   rackTotalU: 42,
   videoFrameIntervalSeconds: 2,
