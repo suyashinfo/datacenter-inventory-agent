@@ -335,6 +335,11 @@ function addDetectionsToInventory(capture, detections) {
 
 async function runAll() {
   saveSettings();
+  if (!$("api-key").value.trim()) {
+    setStatus("run-status", "Connect first: paste your Roboflow API key in step 1, save settings, then run.", "error");
+    document.getElementById("settings-card").scrollIntoView({ behavior: "smooth" });
+    return;
+  }
   $("run-all").disabled = true;
   let done = 0, failed = 0;
   for (const capture of state.captures) {
@@ -466,7 +471,28 @@ function loadSample() {
   }
   persistInventory();
   renderInventory();
-  setStatus("run-status", "Sample demo data loaded. Clear it before real use.", "ok");
+  // Queue demo captures too, so "Run inventory" is clickable after loading sample.
+  if (!state.captures.some((c) => c.name.startsWith("SAMPLE-"))) {
+    for (const view of ["front", "back", "hvac"]) {
+      const canvas = document.createElement("canvas");
+      canvas.width = 480; canvas.height = 640;
+      const ctx = canvas.getContext("2d");
+      ctx.fillStyle = "#1b1f2e"; ctx.fillRect(0, 0, 480, 640);
+      ctx.strokeStyle = "#8315f9"; ctx.lineWidth = 4; ctx.strokeRect(90, 40, 300, 560);
+      for (let i = 0; i < 10; i++) {
+        ctx.fillStyle = i % 3 ? "#2a3049" : "#3b2a5e";
+        ctx.fillRect(105, 60 + i * 54, 270, 40);
+        ctx.fillStyle = "#0f9d63";
+        ctx.beginPath(); ctx.arc(125, 80 + i * 54, 5, 0, 7); ctx.fill();
+      }
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 26px Inter, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("SAMPLE " + view.toUpperCase(), 240, 625);
+      addCapture("SAMPLE-rack-" + view + ".jpg", canvas.toDataURL("image/jpeg", 0.9), 480, 640);
+    }
+  }
+  $("run-all").disabled = false;
+  setStatus("run-status", "Sample demo data loaded, with 3 demo captures queued. Connect your API key, then Run inventory. Clear sample data before real use.", "ok");
 }
 
 /* ---------------- wiring ---------------- */
