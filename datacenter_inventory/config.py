@@ -13,7 +13,7 @@ import os
 from dataclasses import dataclass
 
 DEFAULT_WORKSPACE = "suyash-info-s-workspace-92fsr"
-DEFAULT_WORKFLOW_ID = "data-center-rack-inventory-1797300371364"
+DEFAULT_WORKFLOW_ID = "data-center-inventory-pro"
 DEFAULT_API_BASE = "https://serverless.roboflow.com"
 
 

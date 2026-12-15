@@ -72,7 +72,14 @@ def store_outputs(db: InventoryDB, taxonomy: Taxonomy, outputs: dict, *,
                   image_width=None, image_height=None, total_u=42,
                   review_threshold=0.5) -> dict:
     """Persist one workflow response as a capture plus its assets."""
-    detections = dedupe_detections(outputs.get("inventory_items") or [])
+    items = outputs.get("inventory_items") or []
+    if isinstance(items, dict):
+        # Live Roboflow shape: {"image": {"width", "height"}, "predictions": [...]}
+        image_meta = items.get("image") or {}
+        image_width = image_width or image_meta.get("width")
+        image_height = image_height or image_meta.get("height")
+        items = items.get("predictions") or []
+    detections = dedupe_detections(items)
     capture_id = db.add_capture(
         site=site, room=room, row_name=row_name, rack=rack, view=view,
         source_image=source_image, image_width=image_width,
