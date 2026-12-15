@@ -1,0 +1,3 @@
+# Core CLI uses only the Python standard library.
+# opencv is needed only for video frame sampling.
+opencv-python-headless>=4.8

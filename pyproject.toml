@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "datacenter-inventory-agent"
+version = "0.1.0"
+description = "Build a data centre inventory database from rack, HVAC, and power photos/videos via a Roboflow workflow."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = []
+
+[project.optional-dependencies]
+video = ["opencv-python-headless>=4.8"]
+
+[project.scripts]
+datacenter-inventory = "datacenter_inventory.cli:main"
+
+[tool.setuptools]
+packages = ["datacenter_inventory"]

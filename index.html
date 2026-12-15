@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Data Centre Inventory Agent</title>
+<meta name="description" content="Build an inventory database of active and passive data centre elements from rack, HVAC, and power photos and videos.">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="wrap topbar-inner">
+    <div>
+      <h1>Data Centre Inventory Agent</h1>
+      <p class="subtitle">Rack, HVAC &amp; power photos and video in — inventory database out.</p>
+    </div>
+    <span class="badge">Roboflow Workflow powered</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- Settings -->
+  <section class="card" id="settings-card">
+    <h2>1. Connect</h2>
+    <p class="hint">Your API key is stored only in this browser (localStorage) and sent
+      only to Roboflow. It is never uploaded anywhere else.</p>
+    <div class="grid grid-3">
+      <label>Roboflow API key
+        <input type="password" id="api-key" placeholder="rf_..." autocomplete="off">
+      </label>
+      <label>Workspace
+        <input type="text" id="workspace" autocomplete="off">
+      </label>
+      <label>Workflow ID
+        <input type="text" id="workflow-id" autocomplete="off">
+      </label>
+    </div>
+    <div class="row">
+      <button id="save-settings" class="btn btn-primary">Save settings</button>
+      <button id="clear-key" class="btn btn-ghost">Forget API key</button>
+      <span id="settings-status" class="status" role="status"></span>
+    </div>
+  </section>
+
+  <!-- Capture -->
+  <section class="card">
+    <h2>2. Tag &amp; upload captures</h2>
+    <p class="hint">Set the location tags, then add photos or a walkthrough video.
+      Video frames are extracted in your browser. Change the tags between uploads
+      to tag each rack or view correctly.</p>
+    <div class="grid grid-5">
+      <label>Site <input type="text" id="tag-site" placeholder="Dallas CO"></label>
+      <label>Room <input type="text" id="tag-room" placeholder="Transport Hall 1"></label>
+      <label>Row <input type="text" id="tag-row" placeholder="A"></label>
+      <label>Rack ID <input type="text" id="tag-rack" placeholder="A-01"></label>
+      <label>View
+        <select id="tag-view">
+          <option value="front">Rack front</option>
+          <option value="back">Rack back</option>
+          <option value="hvac">HVAC</option>
+          <option value="power">Power</option>
+          <option value="room">Room overview</option>
+        </select>
+      </label>
+    </div>
+    <div class="grid grid-3">
+      <label>Rack height (U)
+        <input type="number" id="rack-total-u" min="1" max="60" value="42">
+      </label>
+      <label>Review threshold (confidence below)
+        <input type="number" id="review-threshold" min="0" max="1" step="0.05" value="0.5">
+      </label>
+      <label>Video frame every (seconds)
+        <input type="number" id="frame-interval" min="0.5" step="0.5" value="2">
+      </label>
+    </div>
+    <div id="dropzone" class="dropzone" tabindex="0">
+      <p><strong>Drop photos or video here</strong> or click to choose files</p>
+      <p class="hint">JPG, PNG, WebP, MP4, MOV, WebM. Works from a phone camera too.</p>
+      <input type="file" id="file-input" accept="image/*,video/*" multiple hidden>
+    </div>
+    <div id="capture-list" class="capture-list"></div>
+    <div class="row">
+      <button id="run-all" class="btn btn-primary" disabled>Run inventory on all captures</button>
+      <button id="load-sample" class="btn btn-ghost">Load sample data (demo)</button>
+      <span id="run-status" class="status" role="status"></span>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section class="card">
+    <h2>3. Inventory</h2>
+    <div id="summary" class="summary"></div>
+    <div class="row">
+      <label class="inline">Show
+        <select id="filter-review">
+          <option value="">All items</option>
+          <option value="needs_review">Needs review only</option>
+          <option value="active">Active elements</option>
+          <option value="passive">Passive elements</option>
+        </select>
+      </label>
+      <button id="export-csv" class="btn">Export CSV</button>
+      <button id="export-json" class="btn">Export JSON</button>
+      <button id="clear-inventory" class="btn btn-ghost">Clear inventory</button>
+    </div>
+    <div class="table-wrap">
+      <table id="inventory-table">
+        <thead>
+          <tr>
+            <th>Site</th><th>Room</th><th>Row</th><th>Rack</th><th>View</th>
+            <th>Class</th><th>Category</th><th>U pos</th><th>Confidence</th>
+            <th>Status</th><th>Source</th><th></th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <p id="empty-state" class="hint">No inventory yet. Upload captures and run the workflow,
+      or load the clearly-labelled sample data to see the layout.</p>
+  </section>
+
+  <footer class="footer">
+    <p>U-positions are estimates from detection geometry, for triage and review —
+      not a substitute for a surveyed rack elevation. Low-confidence items are
+      flagged for human review before they are trusted as inventory of record.</p>
+  </footer>
+</main>
+
+<script src="assets/config.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
