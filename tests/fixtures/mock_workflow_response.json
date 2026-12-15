@@ -1,1 +1,75 @@
-{"_comment":"SAMPLE DATA for offline tests only. Not a real detection result.","outputs":[{"detection_error":null,"inventory_by_type":{"Blanking panel":1,"Network switch":1,"Rack cabinet":1,"Server":2},"inventory_items":[{"class":"Rack cabinet","confidence":0.97,"height":950,"width":800,"x":500,"y":500},{"class":"Network switch","confidence":0.91,"height":60,"width":700,"x":500,"y":180},{"class":"Server","confidence":0.88,"height":90,"width":700,"x":500,"y":300},{"class":"Server","confidence":0.61,"height":88,"width":695,"x":505,"y":302},{"class":"Server","confidence":0.42,"height":120,"width":700,"x":500,"y":700},{"class":"Blanking panel","confidence":0.83,"height":60,"width":700,"x":500,"y":850}],"output_image":null,"total_detected":5}]}
+{
+ "_comment": "SAMPLE DATA for offline tests only. Not a real detection result.",
+ "outputs": [
+  {
+   "detection_error": null,
+   "inventory_by_type": {
+    "Blanking panel": 1,
+    "Network switch": 1,
+    "Rack cabinet": 1,
+    "Server": 2
+   },
+   "inventory_items": {
+    "image": {
+     "width": 1000,
+     "height": 1000
+    },
+    "predictions": [
+     {
+      "class": "Rack cabinet",
+      "confidence": 0.97,
+      "height": 950,
+      "width": 800,
+      "x": 500,
+      "y": 500
+     },
+     {
+      "class": "Network switch",
+      "confidence": 0.91,
+      "height": 60,
+      "width": 700,
+      "x": 500,
+      "y": 180
+     },
+     {
+      "class": "Server",
+      "confidence": 0.88,
+      "height": 90,
+      "width": 700,
+      "x": 500,
+      "y": 300
+     },
+     {
+      "class": "Server",
+      "confidence": 0.61,
+      "height": 88,
+      "width": 695,
+      "x": 505,
+      "y": 302
+     },
+     {
+      "class": "Server",
+      "confidence": 0.42,
+      "height": 120,
+      "width": 700,
+      "x": 500,
+      "y": 700
+     },
+     {
+      "class": "Blanking panel",
+      "confidence": 0.83,
+      "height": 60,
+      "width": 700,
+      "x": 500,
+      "y": 850
+     }
+    ]
+   },
+   "output_image": {
+    "type": "base64",
+    "value": ""
+   },
+   "total_detected": 5
+  }
+ ]
+}
