@@ -1,3 +1,10 @@
+/* Inter, self-hosted (assets/vendor/fonts) - no Google Fonts call. */
+@font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url("vendor/fonts/inter-latin-400-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url("vendor/fonts/inter-latin-500-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; font-display: swap; src: url("vendor/fonts/inter-latin-600-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 700; font-display: swap; src: url("vendor/fonts/inter-latin-700-normal.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 800; font-display: swap; src: url("vendor/fonts/inter-latin-800-normal.woff2") format("woff2"); }
+
 :root {
   --purple: #8315f9;
   --purple-dark: #6706ce;
@@ -286,3 +293,22 @@ tbody tr:hover { background: #fbfaff; }
 @media (max-width: 760px) {
   .source-layout { grid-template-columns: 1fr; }
 }
+
+/* ---------- engine toggle & model loading (self-hosted) ---------- */
+.engine-tabs { margin-bottom: 16px; }
+.progress {
+  height: 8px; border-radius: 999px; background: var(--purple-soft);
+  overflow: hidden; margin: 12px 0 4px;
+}
+.progress-bar {
+  height: 100%; width: 0%; border-radius: 999px;
+  background: linear-gradient(90deg, #a855f7, var(--purple));
+  transition: width .25s ease;
+}
+.box span {
+  position: absolute; top: -1px; left: -1px; max-width: 100%;
+  background: var(--purple); color: #fff; font-size: 10px; font-weight: 700;
+  line-height: 1.5; padding: 0 6px; border-radius: 2px 0 6px 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.capture .meta strong { word-break: break-all; }

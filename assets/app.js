@@ -1,10 +1,13 @@
 "use strict";
 /* Data Centre Inventory Agent - static web UI.
-   The Roboflow API key lives only in this browser's localStorage and is
-   sent only to the Roboflow endpoint below. */
+   Default engine: self-hosted YOLO11n ONNX model running in this browser
+   (assets/selfhosted.js), no API key and no server. Optional engine:
+   Roboflow workflow, where the visitor's API key lives only in this
+   browser's localStorage and is sent only to Roboflow. */
 
 const CFG = window.DCIA_CONFIG || {};
 const LS = {
+  engine: "dcia_engine",
   key: "dcia_roboflow_api_key",
   workspace: "dcia_workspace",
   workflow: "dcia_workflow_id",
@@ -12,6 +15,7 @@ const LS = {
 };
 
 const state = {
+  engine: "selfhosted",
   captures: [],   // {id, name, dataUrl, width, height, tags, status, detections, annotatedUrl}
   inventory: [],  // accumulated asset rows
   taxonomy: null, // {byKey: Map}
@@ -75,6 +79,7 @@ function loadSettings() {
   $("rack-total-u").value = CFG.rackTotalU || 42;
   $("review-threshold").value = CFG.reviewThreshold ?? 0.5;
   $("frame-interval").value = CFG.videoFrameIntervalSeconds || 2;
+  setEngine(localStorage.getItem(LS.engine) || CFG.engine || "selfhosted", false);
 }
 
 function saveSettings() {
@@ -88,6 +93,59 @@ function setStatus(id, message, kind = "") {
   const el = $(id);
   el.textContent = message;
   el.className = "status " + kind;
+}
+
+/* ---------------- detection engine ---------------- */
+function setEngine(engine, persist = true) {
+  state.engine = engine === "roboflow" ? "roboflow" : "selfhosted";
+  if (persist) {
+    localStorage.setItem(LS.engine, state.engine);
+    /* CSP is fixed at page load (see index.html). The Roboflow engine and
+       phone/CCTV signalling need external connections; self-hosted mode
+       forbids them. Switching therefore reloads with the matching CSP. */
+    const wantExternal = state.engine === "roboflow" ? "1" : "0";
+    if (localStorage.getItem("dcia_external_features") !== wantExternal) {
+      localStorage.setItem("dcia_external_features", wantExternal);
+      location.reload();
+      return;
+    }
+  }
+  document.querySelectorAll("[data-engine]").forEach((btn) =>
+    btn.classList.toggle("active", btn.dataset.engine === state.engine));
+  $("engine-selfhosted").classList.toggle("hidden", state.engine !== "selfhosted");
+  $("engine-roboflow").classList.toggle("hidden", state.engine !== "roboflow");
+  if (state.engine === "selfhosted") {
+    $("connect-hint").textContent =
+      "Self-hosted model: detection runs entirely in this browser. No API key, no server, photos never leave your device.";
+    $("engine-name").textContent = "Self-hosted model";
+    $("engine-meta").textContent = "7 classes \u00b7 runs in your browser \u00b7 no API key";
+    $("engine-badge").textContent = "Self-hosted model";
+    $("sidebar-note").innerHTML = "Self-hosted detection.<br>Photos never leave this browser.";
+  } else {
+    $("connect-hint").textContent =
+      "Your API key is stored only in this browser and sent only to Roboflow. It is never uploaded anywhere else.";
+    $("engine-name").textContent = "Data Center Inventory Pro";
+    $("engine-meta").textContent = "17 classes \u00b7 OCR labels \u00b7 confidence filtered";
+    $("engine-badge").textContent = "Roboflow Workflow";
+    $("sidebar-note").innerHTML = "Powered by Roboflow Workflows.<br>Your key never leaves this browser.";
+  }
+}
+
+async function loadSelfHostedModel() {
+  const btn = $("load-model");
+  const barWrap = $("model-progress");
+  const bar = $("model-progress-bar");
+  btn.disabled = true;
+  barWrap.classList.remove("hidden");
+  try {
+    await SelfHosted.ensureLoaded((frac, label) => {
+      bar.style.width = Math.round(frac * 100) + "%";
+      setStatus("model-status", label, frac >= 1 ? "ok" : "");
+    });
+  } catch (err) {
+    setStatus("model-status", "Model failed to load: " + (err.message || err), "error");
+    btn.disabled = false;
+  }
 }
 
 /* ---------------- geometry (mirrors the Python package) ---------------- */
@@ -231,7 +289,7 @@ function renderCaptures() {
         }).join("")
       : "";
     const stateText = {
-      queued: "Queued", running: "Running workflow...",
+      queued: "Queued", running: "Running detection...",
       done: `Done: ${cap.detections.length} item(s)`,
       error: "Error: " + (cap.error || "request failed"),
     }[cap.status];
@@ -245,6 +303,7 @@ function renderCaptures() {
         <div class="tags">${esc([cap.tags.site, cap.tags.room, cap.tags.row,
           cap.tags.rack, cap.tags.view].filter(Boolean).join(" / ") || "untagged")}</div>
         <div class="state ${cap.status}">${esc(stateText)}</div>
+        ${cap.labelsText ? `<div class="tags">OCR: ${esc(cap.labelsText.slice(0, 120))}</div>` : ""}
       </div>
     </div>`;
   }).join("");
@@ -333,9 +392,23 @@ function addDetectionsToInventory(capture, detections) {
   renderInventory();
 }
 
+async function runSelfHosted(capture) {
+  const detections = await SelfHosted.detect(capture.dataUrl, (frac, label) => {
+    setStatus("model-status", label, frac >= 1 ? "ok" : "");
+    const bar = $("model-progress-bar");
+    if (bar) { $("model-progress").classList.remove("hidden"); bar.style.width = Math.round(frac * 100) + "%"; }
+  });
+  const ocrText = await SelfHosted.ocr(capture.dataUrl);
+  // Only surface OCR that looks like real label text, not noise.
+  const alnum = (ocrText.match(/[A-Za-z0-9]/g) || []).length;
+  capture.labelsText = (ocrText.length >= 4 && alnum / ocrText.length > 0.55)
+    ? ocrText.replace(/\s+/g, " ") : "";
+  return { inventory_items: detections, labels_text: capture.labelsText };
+}
+
 async function runAll() {
   saveSettings();
-  if (!$("api-key").value.trim()) {
+  if (state.engine === "roboflow" && !$("api-key").value.trim()) {
     setStatus("run-status", "Connect first: paste your Roboflow API key in step 1, save settings, then run.", "error");
     document.getElementById("settings-card").scrollIntoView({ behavior: "smooth" });
     return;
@@ -347,7 +420,9 @@ async function runAll() {
     capture.status = "running";
     renderCaptures();
     try {
-      const outputs = await runWorkflow(capture);
+      const outputs = state.engine === "selfhosted"
+        ? await runSelfHosted(capture)
+        : await runWorkflow(capture);
       const items = outputs.inventory_items || [];
       const rawDetections = Array.isArray(items) ? items : (items.predictions || []);
       const detections = dedupe(rawDetections);
@@ -492,7 +567,7 @@ function loadSample() {
     }
   }
   $("run-all").disabled = false;
-  setStatus("run-status", "Sample demo data loaded, with 3 demo captures queued. Connect your API key, then Run inventory. Clear sample data before real use.", "ok");
+  setStatus("run-status", "Sample demo data loaded, with 3 demo captures queued. Run inventory to try the engine. Clear sample data before real use.", "ok");
 }
 
 /* ---------------- wiring ---------------- */
@@ -502,6 +577,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   restoreInventory();
   renderInventory();
 
+  document.querySelectorAll("[data-engine]").forEach((btn) =>
+    btn.addEventListener("click", () => setEngine(btn.dataset.engine)));
+  $("load-model").addEventListener("click", loadSelfHostedModel);
   $("save-settings").addEventListener("click", saveSettings);
   $("clear-key").addEventListener("click", () => {
     localStorage.removeItem(LS.key);
@@ -603,10 +681,21 @@ let phonePeer = null;
 async function startPhoneReceiver() {
   const status = (m, k) => setStatus("phone-status", m, k);
   try {
-    if (!window.Peer) await loadScript("https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js");
-    if (!window.QRCode) await loadScript("https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js");
+    if (!window.Peer) await loadScript("assets/vendor/peerjs.min.js");
+    if (!window.QRCode) await loadScript("assets/vendor/qrcode.min.js");
   } catch (_) {
     status("Could not load the phone-link libraries. Check your connection and tap New code.", "error");
+    return;
+  }
+  if (localStorage.getItem("dcia_external_features") !== "1") {
+    // Strict self-hosted CSP: PeerJS cloud signalling is an external
+    // connection and is blocked by design (see SECURITY.md). Still render
+    // the QR so the layout is intact, with an honest status.
+    const id = (crypto.randomUUID ? crypto.randomUUID() : "phone-" + Date.now());
+    const url = location.origin + location.pathname + "?phone=" + encodeURIComponent(id);
+    $("phone-qr").innerHTML = "";
+    new QRCode($("phone-qr"), { text: url, width: 210, height: 210, colorDark: "#14161f" });
+    status("Strict self-hosted mode: phone-link signalling is an external connection and is blocked. Switch to the Roboflow engine (external features) to use phone capture, or use File / Webcam here.", "error");
     return;
   }
   if (phonePeer) phonePeer.destroy();
@@ -648,7 +737,7 @@ async function initPhoneSender(peerId) {
   const status = (m, k) => setStatus("phone-send-status", m, k);
   let conn = null;
   try {
-    if (!window.Peer) await loadScript("https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js");
+    if (!window.Peer) await loadScript("assets/vendor/peerjs.min.js");
     const peer = new Peer();
     peer.on("open", () => {
       conn = peer.connect(peerId, { reliable: true });
@@ -705,7 +794,7 @@ async function connectNetwork() {
       video.src = url;
     } else {
       try {
-        if (!window.Hls) await loadScript("https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.min.js");
+        if (!window.Hls) await loadScript("assets/vendor/hls.min.js");
         if (networkHls) networkHls.destroy();
         networkHls = new Hls();
         networkHls.loadSource(url);
