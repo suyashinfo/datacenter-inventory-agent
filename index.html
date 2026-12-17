@@ -3,33 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<script>
-/* Content-Security-Policy, injected before anything else loads.
-   Default (self-hosted engine): connect-src 'self' only. The tool makes
-   ZERO external network calls; client images never leave the device.
-   Only if the user explicitly switches to the Roboflow engine (stored
-   flag, set by the engine toggle, applied on reload) are the Roboflow
-   API and the opt-in phone/CCTV signalling hosts allowed. See SECURITY.md. */
-(function () {
-  var external = false;
-  try { external = localStorage.getItem("dcia_external_features") === "1"; } catch (e) {}
-  var connect = external
-    ? "connect-src 'self' https://serverless.roboflow.com https://0.peerjs.com wss://0.peerjs.com https: wss:;"
-    : "connect-src 'self';";
-  var meta = document.createElement("meta");
-  meta.httpEquiv = "Content-Security-Policy";
-  meta.content = "default-src 'self'; " + connect +
-    " script-src 'self' 'wasm-unsafe-eval' blob:;" +
-    " worker-src 'self' blob:;" +
-    " style-src 'self' 'unsafe-inline';" +
-    " img-src 'self' data: blob:" + (external ? " https:;" : ";") +
-    " media-src 'self' data: blob:" + (external ? " https:;" : ";") +
-    " font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'";
-  document.head.appendChild(meta);
-})();
-</script>
 <title>Data Centre Inventory Agent</title>
 <meta name="description" content="Build an inventory database of active and passive data centre elements from rack, HVAC, and power photos and videos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/style.css">
 </head>
 <body>
@@ -72,10 +50,10 @@
     <div class="sidebar-foot">
       <div class="engine-card">
         <div class="engine-head"><span class="dot"></span> Detection engine</div>
-        <div class="engine-name" id="engine-name">Self-hosted model</div>
-        <div class="engine-meta" id="engine-meta">7 classes · runs in your browser · no API key</div>
+        <div class="engine-name">Data Center Inventory Pro</div>
+        <div class="engine-meta">17 classes · OCR labels · confidence filtered</div>
       </div>
-      <p class="sidebar-note" id="sidebar-note">Self-hosted detection.<br>Photos never leave this browser.</p>
+      <p class="sidebar-note">Powered by Roboflow Workflows.<br>Your key never leaves this browser.</p>
     </div>
   </aside>
 
@@ -85,7 +63,7 @@
         <h1>Data Centre Inventory Agent</h1>
         <p class="subtitle">Rack, HVAC &amp; power photos and video in. Inventory database out.</p>
       </div>
-      <span class="badge"><span class="dot"></span> <span id="engine-badge">Self-hosted model</span></span>
+      <span class="badge"><span class="dot"></span> Roboflow Workflow</span>
     </header>
 
     <main>
@@ -95,22 +73,9 @@
           <span class="step">1</span>
           <div>
             <h2>Connect</h2>
-            <p class="hint" id="connect-hint">Self-hosted model: detection runs entirely in this browser. No API key, no server, photos never leave your device.</p>
+            <p class="hint">Your API key is stored only in this browser and sent only to Roboflow. It is never uploaded anywhere else.</p>
           </div>
         </div>
-        <div class="stream-tabs engine-tabs">
-          <button class="stream-tab active" data-engine="selfhosted" type="button">Self-hosted model (no key needed)</button>
-          <button class="stream-tab" data-engine="roboflow" type="button">Roboflow workflow (your API key)</button>
-        </div>
-        <div id="engine-selfhosted">
-          <div class="row">
-            <button id="load-model" class="btn btn-primary" type="button">Load self-hosted model</button>
-            <span id="model-status" class="status" role="status">Model loads on first run if you skip this.</span>
-          </div>
-          <div class="progress hidden" id="model-progress"><div class="progress-bar" id="model-progress-bar"></div></div>
-          <p class="hint">Trained on our own labelled rack dataset (7 classes: Server, Network switch, Router, Firewall, Patch panel, Rack cabinet, Empty rack space). First load downloads the model once, then it is cached by your browser.</p>
-        </div>
-        <div id="engine-roboflow" class="hidden">
         <div class="grid grid-3">
           <label>Roboflow API key
             <input type="password" id="api-key" placeholder="rf_..." autocomplete="off">
@@ -126,7 +91,6 @@
           <button id="save-settings" class="btn btn-primary">Save settings</button>
           <button id="clear-key" class="btn btn-ghost">Forget API key</button>
           <span id="settings-status" class="status" role="status"></span>
-        </div>
         </div>
       </section>
 
@@ -304,7 +268,6 @@
 </div>
 
 <script src="assets/config.js"></script>
-<script src="assets/selfhosted.js"></script>
 <script src="assets/app.js"></script>
 </body>
 </html>
