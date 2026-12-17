@@ -1,0 +1,50 @@
+{
+  "name": "dcia-yolo11n",
+  "architecture": "YOLO11n (Ultralytics), fine-tuned from COCO weights",
+  "imgsz": 512,
+  "classes": [
+    "Server",
+    "Network switch",
+    "Router",
+    "Firewall",
+    "Patch panel",
+    "Rack cabinet",
+    "Empty rack space"
+  ],
+  "confidenceThreshold": 0.3,
+  "training": {
+    "images": 271,
+    "train": 233,
+    "val": 38,
+    "sources": "acig/rack-scanner + sample-qfbjl/rack-analyzer-box (CC BY 4.0), human-labelled, classes remapped",
+    "epochs": 80,
+    "input": "512x512"
+  },
+  "metrics": {
+    "val": {
+      "map50": 0.8738,
+      "map50_95": 0.681,
+      "precision": 0.8224,
+      "recall": 0.8579,
+      "per_class_ap50": {
+        "Server": 0.9468,
+        "Network switch": 1.0,
+        "Router": 0.916,
+        "Firewall": 0.9573,
+        "Patch panel": 0.8515,
+        "Rack cabinet": 0.6381,
+        "Empty rack space": 0.8066
+      }
+    },
+    "test": {
+      "map50": 0.6348,
+      "map50_95": 0.4745,
+      "precision": 0.5602,
+      "recall": 0.736,
+      "per_class_ap50": {
+        "Rack cabinet": 0.555,
+        "Empty rack space": 0.7145
+      }
+    }
+  }
+}
