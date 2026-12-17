@@ -10,3 +10,10 @@ inventory.json
 .DS_Store
 captures/
 frames/
+.venv-train/
+training-data/
+*.pt
+runs/
+make_slides.py
+selfhosted/*.png
+runs/
